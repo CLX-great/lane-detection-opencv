@@ -14,18 +14,16 @@ def canny(image):
 
 def region_of_interest(image):
     """
-    Keep only the road region using a trapezoid mask.
-    This version is designed for horizontal road videos.
+    Keep only the likely road area using a trapezoid mask.
+    Designed for forward-facing road videos.
     """
     height, width = image.shape[:2]
-
     mask = np.zeros_like(image)
 
-    # Trapezoid ROI
     polygon = np.array([[
         (int(width * 0.10), height),
-        (int(width * 0.45), int(height * 0.60)),
-        (int(width * 0.55), int(height * 0.60)),
+        (int(width * 0.43), int(height * 0.62)),
+        (int(width * 0.57), int(height * 0.62)),
         (int(width * 0.90), height)
     ]], dtype=np.int32)
 
@@ -42,9 +40,8 @@ def make_coordinates(image, line_params):
     height = image.shape[0]
 
     y1 = height
-    y2 = int(height * 0.6)
+    y2 = int(height * 0.68)
 
-    # Avoid division by zero or near-zero slope
     if abs(slope) < 1e-3:
         return None
 
@@ -56,8 +53,8 @@ def make_coordinates(image, line_params):
 
 def average_slope_intercept(image, lines):
     """
-    Separate left and right lane candidates by slope,
-    then average them into two main lane lines.
+    Separate left and right boundary candidates by slope and position,
+    then average them into two main boundary lines.
     """
     left_fit = []
     right_fit = []
@@ -65,10 +62,12 @@ def average_slope_intercept(image, lines):
     if lines is None:
         return []
 
+    height, width = image.shape[:2]
+    center_x = width / 2
+
     for line in lines:
         x1, y1, x2, y2 = line.reshape(4)
 
-        # Skip vertical lines
         if x1 == x2:
             continue
 
@@ -76,13 +75,23 @@ def average_slope_intercept(image, lines):
         slope = parameters[0]
         intercept = parameters[1]
 
-        # Filter out nearly horizontal lines
-        if abs(slope) < 0.3:
+        mid_x = (x1 + x2) / 2
+        line_length = np.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
+
+        # Ignore short noisy segments
+        if line_length < 50:
             continue
 
-        if slope < 0:
+        # Keep only boundary-like slopes
+        if abs(slope) < 0.4 or abs(slope) > 2.5:
+            continue
+
+        # Left boundary candidate
+        if slope < 0 and mid_x < center_x:
             left_fit.append((slope, intercept))
-        else:
+
+        # Right boundary candidate
+        elif slope > 0 and mid_x > center_x:
             right_fit.append((slope, intercept))
 
     averaged_lines = []
@@ -104,7 +113,7 @@ def average_slope_intercept(image, lines):
 
 def display_lines(image, lines):
     """
-    Draw lane lines on a blank image.
+    Draw detected boundary lines on a blank image.
     """
     line_image = np.zeros_like(image)
 
@@ -118,7 +127,7 @@ def display_lines(image, lines):
 
 def detect_lane(frame):
     """
-    Full lane detection pipeline for a single frame.
+    Full boundary detection pipeline for a single frame.
     """
     edges = canny(frame)
     cropped_edges = region_of_interest(edges)
@@ -127,8 +136,8 @@ def detect_lane(frame):
         cropped_edges,
         rho=2,
         theta=np.pi / 180,
-        threshold=100,
-        minLineLength=40,
+        threshold=80,
+        minLineLength=50,
         maxLineGap=120
     )
 

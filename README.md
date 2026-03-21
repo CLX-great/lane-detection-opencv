@@ -20,6 +20,7 @@ The current version is a first working baseline that can detect strong lane-rela
 
 
 ## Project Structure
+```
 lane-detection-opencv/
 ├── data/
 ├── outputs/
@@ -30,6 +31,7 @@ lane-detection-opencv/
 │   └── utils.py
 ├── requirements.txt
 └── README.md
+```
 
 ## Installation
 pip install -r requirements.txt
@@ -50,7 +52,7 @@ python src/main.py
 ## Results
 The current implementation is able to detect prominent lane-like boundaries in road videos and generate an output video with visual overlays.
 
-At this baseline stage, the detector works reasonably well in some daytime frames with clear road markings. However, the output is still unstable in more difficult cases. In some frames, the algorithm may detect the center road marking instead of the intended road boundary, or switch between the center line and the right-side boundary, especially on curved roads.
+At this baseline stage, the detector works reasonably well in some daytime frames with clear road markings. However, the output is still unstable in more difficult cases.
 
 This behavior is expected for a first version based on traditional OpenCV methods and provides a useful starting point for further refinement.
 ### Example 1
