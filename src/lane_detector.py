@@ -1,6 +1,10 @@
 import cv2
 import numpy as np
 
+# Global memory for simple temporal smoothing
+previous_left_line = None
+previous_right_line = None
+
 
 def canny(image):
     """
@@ -31,6 +35,19 @@ def region_of_interest(image):
     masked_image = cv2.bitwise_and(image, mask)
     return masked_image
 
+def smooth_line(current_line, previous_line, alpha=0.3):
+    """
+    Smooth the current line with the previous line.
+    alpha controls how much current frame contributes.
+    """
+    if current_line is None:
+        return previous_line
+
+    if previous_line is None:
+        return current_line
+
+    smoothed = previous_line * (1 - alpha) + current_line * alpha
+    return smoothed.astype(int)
 
 def make_coordinates(image, line_params):
     """
@@ -49,18 +66,35 @@ def make_coordinates(image, line_params):
     x2 = int((y2 - intercept) / slope)
 
     return np.array([x1, y1, x2, y2])
+def weighted_average_fit(fit_list):
+    """
+    Compute weighted average of (slope, intercept) using line length as weight.
+    """
+    if len(fit_list) == 0:
+        return None
 
+    slopes = np.array([item[0] for item in fit_list])
+    intercepts = np.array([item[1] for item in fit_list])
+    weights = np.array([item[2] for item in fit_list])
+
+    avg_slope = np.average(slopes, weights=weights)
+    avg_intercept = np.average(intercepts, weights=weights)
+
+    return avg_slope, avg_intercept
 
 def average_slope_intercept(image, lines):
     """
     Separate left and right boundary candidates by slope and position,
     then average them into two main boundary lines.
+    Apply temporal smoothing and fallback using previous frame results.
     """
+    global previous_left_line, previous_right_line
+
     left_fit = []
     right_fit = []
 
     if lines is None:
-        return []
+        lines = []
 
     height, width = image.shape[:2]
     center_x = width / 2
@@ -86,27 +120,40 @@ def average_slope_intercept(image, lines):
         if abs(slope) < 0.4 or abs(slope) > 2.5:
             continue
 
-        # Left boundary candidate
-        if slope < 0 and mid_x < center_x:
-            left_fit.append((slope, intercept))
+        # Stricter left boundary candidate
+        if slope < 0 and mid_x < center_x * 0.90:
+            left_fit.append((slope, intercept, line_length))
 
-        # Right boundary candidate
-        elif slope > 0 and mid_x > center_x:
-            right_fit.append((slope, intercept))
+        # Stricter right boundary candidate
+        elif slope > 0 and mid_x > center_x * 1.02:
+            right_fit.append((slope, intercept, line_length))
+
+    left_line = None
+    right_line = None
+
+    left_fit_avg = weighted_average_fit(left_fit)
+    if left_fit_avg is not None:
+        left_line = make_coordinates(image, left_fit_avg)
+
+    right_fit_avg = weighted_average_fit(right_fit)
+    if right_fit_avg is not None:
+        right_line = make_coordinates(image, right_fit_avg)
+
+    # Smooth with previous frame
+    left_line = smooth_line(left_line, previous_left_line, alpha=0.3)
+    right_line = smooth_line(right_line, previous_right_line, alpha=0.3)
+
+    # Update memory
+    previous_left_line = left_line
+    previous_right_line = right_line
 
     averaged_lines = []
 
-    if len(left_fit) > 0:
-        left_fit_avg = np.mean(left_fit, axis=0)
-        left_line = make_coordinates(image, left_fit_avg)
-        if left_line is not None:
-            averaged_lines.append(left_line)
+    if left_line is not None:
+        averaged_lines.append(left_line)
 
-    if len(right_fit) > 0:
-        right_fit_avg = np.mean(right_fit, axis=0)
-        right_line = make_coordinates(image, right_fit_avg)
-        if right_line is not None:
-            averaged_lines.append(right_line)
+    if right_line is not None:
+        averaged_lines.append(right_line)
 
     return averaged_lines
 
