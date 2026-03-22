@@ -128,6 +128,37 @@ In particular:
 - on curved roads, the lines can follow the general road direction but may not align precisely with the actual lane markings
 - the current approach still relies on straight-line approximation, which limits performance on bends
 
+### V3: Improved Visualization Version
+The third version extends V2 by adding lane center estimation, vehicle center visualization, and pixel-based offset display.
+
+#### Improvements over V2
+- Added lane center estimation based on the detected left and right lane boundaries
+- Added vehicle center visualization using the image center as an approximate camera/vehicle reference
+- Added pixel-based offset measurement between vehicle center and lane center
+- Improved interpretability of the output by making the detection result more informative
+- Made the project closer to a simple driver-assistance perception demo rather than only lane line drawing
+
+### Example 1
+![V3 Left Curve Result](assets/V3_turnleft.jpg)
+
+### Example 2
+![V3 Right Curve Result](assets/V3_turnright.jpg)
+
+### Example 3
+![V3 Straight Result](assets/V3_gostright.jpg)
+
+#### Current limitations of V3
+Although V3 provides better visualization and more meaningful output than V2, the detected lane boundaries are still not fully accurate.
+
+In particular:
+- the center line and offset display are logically correct only when the detected lane boundaries are reasonably accurate
+- the lane boundaries themselves are still based on straight-line approximation
+- on curved roads, the detected lane lines may still deviate from the true road boundaries
+- the offset is currently measured in pixels only and does not represent real-world distance
+
+V3 therefore improves the presentation and interpretability of the lane detection result, but it does not fully solve the underlying curve-fitting problem.
+
+
 ## Results Summary
 
 ### V1
@@ -140,7 +171,13 @@ In particular:
 - Better handles curved roads than V1
 - Still has limited accuracy in lane positioning, especially on bends
 
-Overall, V2 provides a more robust visual result than the baseline and demonstrates the value of temporal smoothing and improved candidate filtering in a traditional lane detection pipeline.
+### V3
+- Adds lane center, vehicle center, and offset visualization
+- Makes the output easier to interpret than V2
+- Better demonstrates a driver-assistance style perception pipeline
+- Still depends on the accuracy of the detected lane boundaries
+- Curved roads remain challenging because the current lane model is still straight-line based
+
 
 
 ## Limitations
@@ -163,6 +200,7 @@ Possible next steps for this project include:
 - Extend testing to multiple road videos
 - Add side-by-side comparison between baseline and improved versions
 - Introduce evaluation criteria for qualitative or quantitative analysis
+- Estimate lane center and vehicle offset
 
 
 ## Tech Stack

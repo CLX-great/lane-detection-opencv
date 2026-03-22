@@ -171,6 +171,64 @@ def display_lines(image, lines):
 
     return line_image
 
+def draw_lane_info(image, lines):
+    """
+    Draw lane center, vehicle center, and offset information.
+    """
+    output = image.copy()
+    height, width = image.shape[:2]
+
+    vehicle_center_x = width // 2
+    lane_center_x = None
+
+    left_line = None
+    right_line = None
+
+    if lines is not None and len(lines) >= 2:
+        for line in lines:
+            x1, y1, x2, y2 = line
+
+            # Negative slope -> left line
+            if x2 != x1:
+                slope = (y2 - y1) / (x2 - x1)
+                if slope < 0:
+                    left_line = line
+                elif slope > 0:
+                    right_line = line
+
+    if left_line is not None and right_line is not None:
+        left_x1 = left_line[0]
+        right_x1 = right_line[0]
+        lane_center_x = int((left_x1 + right_x1) / 2)
+
+        # Draw lane center line
+        cv2.line(output, (lane_center_x, height), (lane_center_x, int(height * 0.75)), (255, 0, 0), 3)
+
+        # Draw line between vehicle center and lane center
+        cv2.line(output, (vehicle_center_x, height - 40), (lane_center_x, height - 40), (0, 0, 255), 3)
+
+        offset = vehicle_center_x - lane_center_x
+
+        if offset > 0:
+            direction = "right of lane center"
+        elif offset < 0:
+            direction = "left of lane center"
+        else:
+            direction = "centered"
+
+        text = f"Offset: {abs(offset)} px ({direction})"
+        cv2.putText(output, text, (40, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+
+    # Draw vehicle center line
+    cv2.line(output, (vehicle_center_x, height), (vehicle_center_x, int(height * 0.75)), (0, 255, 255), 3)
+    cv2.putText(output, "Vehicle Center", (vehicle_center_x - 100, int(height * 0.75) - 10),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 2)
+
+    if lane_center_x is not None:
+        cv2.putText(output, "Lane Center", (lane_center_x - 70, int(height * 0.75) - 25),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2)
+
+    return output
 
 def detect_lane(frame):
     """
@@ -192,5 +250,6 @@ def detect_lane(frame):
     line_image = display_lines(frame, averaged_lines)
 
     output = cv2.addWeighted(frame, 0.8, line_image, 1.0, 1)
+    output = draw_lane_info(output, averaged_lines)
 
     return output, edges, cropped_edges
